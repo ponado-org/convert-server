@@ -1,6 +1,6 @@
 {
 	"name": "convert-server",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"private": true,
 	"description": "Self-hosted conversion service for Typst, images, PDFs and Office documents",
 	"repository": {
@@ -31,8 +31,13 @@
 		"bumpp": "^12.3.0"
 	},
 	"dockerImage": {
-		"platforms": ["linux/amd64", "linux/arm64"],
-		"targets": ["ghcr.io/ponado-org/convert-server"],
+		"platforms": [
+			"linux/amd64",
+			"linux/arm64"
+		],
+		"targets": [
+			"ghcr.io/ponado-org/convert-server"
+		],
 		"buildArgs": {
 			"VERSION": "{version}"
 		},
@@ -54,7 +59,9 @@
 				"latest": false
 			},
 			"dev": {
-				"targets": ["convert-server"]
+				"targets": [
+					"convert-server"
+				]
 			}
 		}
 	}
