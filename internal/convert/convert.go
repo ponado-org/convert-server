@@ -60,6 +60,9 @@ type Request struct {
 	Filename string
 	// Data is the raw uploaded file.
 	Data []byte
+	// InputFormat overrides format detection (e.g. "docx" for an in-memory
+	// buffer). When empty, the filename extension is used, then magic bytes.
+	InputFormat string
 	// To is one of pdf, png, jpg, webp. Empty means the browser-safe default.
 	To string
 	// Page is the 1-based page/frame for PDF, TIFF, HEIC and GIF inputs.
@@ -169,7 +172,7 @@ func (c *Converter) Convert(req Request) (Result, error) {
 		return Result{}, fmt.Errorf("%w: empty file", ErrUnsupported)
 	}
 
-	file := Detect(req.Filename, req.Data)
+	file := DetectAs(req.Filename, req.Data, req.InputFormat)
 	if file.Format == "" {
 		name := req.Filename
 		if name == "" {

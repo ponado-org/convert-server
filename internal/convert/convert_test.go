@@ -94,6 +94,29 @@ func TestDetect(t *testing.T) {
 	}
 }
 
+func TestDetectAs(t *testing.T) {
+	cases := []struct {
+		name   string
+		file   string
+		format string
+		data   []byte
+		want   File
+	}{
+		{"explicit wins over extension", "photo.heic", "png", nil, File{"png", KindImage}},
+		{"explicit normalizes alias", "upload", "JPEG", nil, File{"jpg", KindImage}},
+		{"extension fallback", "report.docx", "", nil, File{"docx", KindDocument}},
+		{"magic fallback", "upload", "", []byte("%PDF-1.7\n"), File{"pdf", KindPDF}},
+		{"unknown explicit fails", "report.docx", "exe", nil, File{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := DetectAs(tc.file, tc.data, tc.format); got != tc.want {
+				t.Fatalf("DetectAs(%q, %q) = %+v, want %+v", tc.file, tc.format, got, tc.want)
+			}
+		})
+	}
+}
+
 func zipBytes(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer

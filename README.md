@@ -24,7 +24,7 @@ client --HTTP POST──┤
 | PDF | `pdf` (pass through or rasterise a page) | vips / poppler |
 | Office & text | `doc`, `docx`, `docm`, `dot`, `dotx`, `odt`, `ott`, `rtf`, `txt`, `csv`, `tsv`, `xls`, `xlsx`, `xlsm`, `ods`, `ots`, `ppt`, `pptx`, `pptm`, `odp`, `otp` | Gotenberg (optional) |
 | HTML | `html` | Gotenberg (optional) |
-| Typst | templates via `POST /typst/render` | typst (always) |
+| Typst | templates via `POST /typst/render`; `.typ` files also accepted by `POST /convert` | typst (always) |
 | Output | `pdf`, `png`, `jpg`, `webp` | |
 
 Image conversion requires libvips; Office/HTML requires Gotenberg. A
@@ -296,7 +296,21 @@ curl -s localhost:3100/convert \
 
 # let the service choose the browser-safe default
 curl -s localhost:3100/convert -F 'file=@scan.tif' -o scan.png
+
+# override format detection for an in-memory buffer with no useful extension
+curl -s localhost:3100/convert \
+  -F 'file=@upload.bin;filename=upload.bin' -F 'from=docx' \
+  -F 'to=pdf' -o report.pdf
+
+# Typst source without a .typ filename
+curl -s localhost:3100/convert \
+  -F 'file=@template.txt;filename=template.txt' -F 'from=typ' -o template.pdf
 ```
+
+The optional `from` field (`docx`, `png`, `pdf`, `typ`, …) wins over the
+filename extension; when omitted, detection uses the extension and then magic
+bytes. `/convert` renders `from=typ` through the Typst backend, so previews and
+arbitrary in-memory sources do not need a synthetic filename.
 
 Fields:
 

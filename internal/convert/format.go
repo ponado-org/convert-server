@@ -164,6 +164,20 @@ func ContentType(format string) string {
 // when the name has no usable extension. Extensions win because Office
 // containers are too ambiguous to sniff reliably (ZIP/OLE).
 func Detect(filename string, data []byte) File {
+	return DetectAs(filename, data, "")
+}
+
+// DetectAs is Detect with an explicit input format. A non-empty format wins
+// over the filename extension; unknown explicit formats return an empty File
+// instead of silently falling back.
+func DetectAs(filename string, data []byte, format string) File {
+	if explicit := canonicalFormat(format); explicit != "" {
+		if kind, ok := formats[explicit]; ok {
+			return File{Format: explicit, Kind: kind}
+		}
+		return File{}
+	}
+
 	if format := canonicalExt(filename); format != "" {
 		if kind, ok := formats[format]; ok {
 			return File{Format: format, Kind: kind}
@@ -173,7 +187,11 @@ func Detect(filename string, data []byte) File {
 }
 
 func canonicalExt(filename string) string {
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(strings.TrimSpace(filename))), ".")
+	return canonicalFormat(filepath.Ext(filename))
+}
+
+func canonicalFormat(value string) string {
+	ext := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), ".")
 	switch ext {
 	case "jpeg":
 		return "jpg"

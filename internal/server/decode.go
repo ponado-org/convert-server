@@ -142,6 +142,7 @@ func decodeRenderMultipart(r *http.Request) (typst.Request, error) {
 // convertJSON is the JSON wire shape of /convert.
 type convertJSON struct {
 	Filename  string `json:"filename"`
+	From      string `json:"from"`
 	Data      string `json:"data"` // base64
 	To        string `json:"to"`
 	Page      int    `json:"page"`
@@ -165,15 +166,16 @@ func (p convertJSON) toRequest() (convert.Request, error) {
 		return convert.Request{}, fmt.Errorf("to must be one of pdf, png, jpg or webp")
 	}
 	return convert.Request{
-		Filename:  p.Filename,
-		Data:      data,
-		To:        to,
-		Page:      p.Page,
-		DPI:       p.DPI,
-		MaxWidth:  p.MaxWidth,
-		MaxHeight: p.MaxHeight,
-		Quality:   p.Quality,
-		TimeoutMs: p.TimeoutMs,
+		Filename:    p.Filename,
+		InputFormat: p.From,
+		Data:        data,
+		To:          to,
+		Page:        p.Page,
+		DPI:         p.DPI,
+		MaxWidth:    p.MaxWidth,
+		MaxHeight:   p.MaxHeight,
+		Quality:     p.Quality,
+		TimeoutMs:   p.TimeoutMs,
 	}, nil
 }
 
@@ -262,15 +264,16 @@ func decodeConvertMultipart(r *http.Request) (convert.Request, error) {
 	}
 
 	return convert.Request{
-		Filename:  name,
-		Data:      data,
-		To:        to,
-		Page:      page,
-		DPI:       dpi,
-		MaxWidth:  maxWidth,
-		MaxHeight: maxHeight,
-		Quality:   quality,
-		TimeoutMs: timeout,
+		Filename:    name,
+		InputFormat: strings.TrimSpace(r.FormValue("from")),
+		Data:        data,
+		To:          to,
+		Page:        page,
+		DPI:         dpi,
+		MaxWidth:    maxWidth,
+		MaxHeight:   maxHeight,
+		Quality:     quality,
+		TimeoutMs:   timeout,
 	}, nil
 }
 

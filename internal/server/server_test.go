@@ -191,6 +191,98 @@ func TestHandleConvertMultipart(t *testing.T) {
 	}
 }
 
+func TestHandleConvertTypst(t *testing.T) {
+	renderer := &fakeRenderer{pdf: []byte("%PDF-TYPST")}
+	converter := &fakeConverter{}
+	s := newTestServer(renderer, converter, Options{MaxBodyBytes: 1 << 20})
+
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, multipartConvertRequest(t, func(mw *multipart.Writer) {
+		_ = mw.WriteField("to", "pdf")
+		w, _ := mw.CreateFormFile("file", "template.typ")
+		_, _ = w.Write([]byte("#set text(size: 12pt)"))
+	}))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("content-type"); got != "application/pdf" {
+		t.Fatalf("content-type = %q", got)
+	}
+	if rec.Body.String() != "%PDF-TYPST" {
+		t.Fatalf("body = %q", rec.Body.String())
+	}
+	if converter.calls != 0 {
+		t.Fatalf("converter called %d times, want 0", converter.calls)
+	}
+	if renderer.last.Template != "#set text(size: 12pt)" {
+		t.Fatalf("renderer template = %q", renderer.last.Template)
+	}
+}
+
+func TestHandleConvertTypstRejectsNonPdfTarget(t *testing.T) {
+	renderer := &fakeRenderer{}
+	s := newTestServer(renderer, &fakeConverter{}, Options{MaxBodyBytes: 1 << 20})
+
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, multipartConvertRequest(t, func(mw *multipart.Writer) {
+		_ = mw.WriteField("to", "png")
+		w, _ := mw.CreateFormFile("file", "template.typ")
+		_, _ = w.Write([]byte("#set text(size: 12pt)"))
+	}))
+
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("status = %d, want 415", rec.Code)
+	}
+	if renderer.calls != 0 {
+		t.Fatalf("renderer called %d times, want 0", renderer.calls)
+	}
+}
+
+func TestHandleConvertTypstByFrom(t *testing.T) {
+	renderer := &fakeRenderer{pdf: []byte("%PDF-TYPST")}
+	s := newTestServer(renderer, &fakeConverter{}, Options{MaxBodyBytes: 1 << 20})
+
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, multipartConvertRequest(t, func(mw *multipart.Writer) {
+		_ = mw.WriteField("from", "typ")
+		_ = mw.WriteField("to", "pdf")
+		w, _ := mw.CreateFormFile("file", "in-memory.bin")
+		_, _ = w.Write([]byte("= Hello"))
+	}))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if renderer.last.Template != "= Hello" {
+		t.Fatalf("renderer template = %q", renderer.last.Template)
+	}
+}
+
+func TestHandleConvertFromOverride(t *testing.T) {
+	fake := &fakeConverter{result: convert.Result{
+		Data:        []byte("PDF-BYTES"),
+		ContentType: "application/pdf",
+		Format:      "pdf",
+	}}
+	s := newTestServer(&fakeRenderer{}, fake, Options{MaxBodyBytes: 1 << 20})
+
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, multipartConvertRequest(t, func(mw *multipart.Writer) {
+		_ = mw.WriteField("from", "docx")
+		_ = mw.WriteField("to", "pdf")
+		w, _ := mw.CreateFormFile("file", "in-memory.bin")
+		_, _ = w.Write([]byte("DOCX-DATA"))
+	}))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if fake.last.InputFormat != "docx" {
+		t.Fatalf("converter got InputFormat = %q", fake.last.InputFormat)
+	}
+}
+
 func TestHandleConvertJSON(t *testing.T) {
 	fake := &fakeConverter{result: convert.Result{
 		Data:        []byte("PDF-BYTES"),

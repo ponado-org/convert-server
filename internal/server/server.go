@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -198,6 +199,34 @@ func (s *Server) handleConvert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Typst sources are compiled by the renderer, not "converted" by vips or
+	// Gotenberg. Folding them into /convert lets callers use one endpoint for
+	// uploaded-file previews (docx, images and typ).
+	if isTypstInput(req) {
+		if req.To != "" && req.To != "pdf" {
+			apiError(w, http.StatusUnsupportedMediaType, "typst input can only be rendered to pdf")
+			return
+		}
+		pdf, err := s.renderer.Render(typst.Request{
+			Template:  string(req.Data),
+			TimeoutMs: req.TimeoutMs,
+		})
+		if err != nil {
+			status := http.StatusUnprocessableEntity
+			if strings.Contains(err.Error(), "timed out") {
+				status = http.StatusRequestTimeout
+			}
+			log.Printf("convert typst failed in %s (%s): %v",
+				time.Since(start).Round(time.Millisecond), req.Filename, err)
+			apiError(w, status, err.Error())
+			return
+		}
+		log.Printf("convert typst ok in %s (%s, %d bytes)",
+			time.Since(start).Round(time.Millisecond), req.Filename, len(pdf))
+		writeBody(w, "application/pdf", pdf)
+		return
+	}
+
 	res, err := s.converter.Convert(req)
 	if err != nil {
 		status := convertStatus(err)
@@ -211,6 +240,14 @@ func (s *Server) handleConvert(w http.ResponseWriter, r *http.Request) {
 		time.Since(start).Round(time.Millisecond), req.Filename, res.Format, len(res.Data))
 
 	writeBody(w, res.ContentType, res.Data)
+}
+
+// isTypstInput identifies Typst sources by explicit format first, then by
+// extension. Content sniffing would misclassify plain-text templates, so a
+// nameless Typst buffer must set `from=typ`.
+func isTypstInput(req convert.Request) bool {
+	format := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(req.InputFormat)), ".")
+	return format == "typ" || strings.EqualFold(filepath.Ext(req.Filename), ".typ")
 }
 
 func (s *Server) writeDecodeError(w http.ResponseWriter, err error) {
